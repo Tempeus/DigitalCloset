@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Closet Organizer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f4f0;
+      --surface: #ffffff;
+      --border: #e2e0da;
+      --text: #1a1a1a;
+      --muted: #6b7280;
+      --accent: #4f46e5;
+      --accent-light: #eef2ff;
+      --accent-hover: #4338ca;
+      --danger: #ef4444;
+      --danger-light: #fef2f2;
+      --success: #10b981;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+      --shadow-lg: 0 4px 16px rgba(0,0,0,0.10);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 14px;
+    }
+
+    .app { display: flex; height: 100vh; overflow: hidden; }
+
+    .sidebar {
+      width: 240px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    .main { flex: 1; overflow-y: auto; padding: 28px 32px; }
+
+    .sidebar-header {
+      padding: 20px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .sidebar-header h1 { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; }
+    .sidebar-header p { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .sidebar-section { padding: 12px 8px 4px; }
+    .sidebar-section-label {
+      font-size: 10px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.8px; color: var(--muted); padding: 0 8px; margin-bottom: 4px;
+    }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px; border-radius: 7px; cursor: pointer;
+      font-size: 13px; color: var(--text); transition: background 0.12s; user-select: none;
+    }
+    .nav-item:hover { background: var(--bg); }
+    .nav-item.active { background: var(--accent-light); color: var(--accent); font-weight: 500; }
+    .nav-item .icon { font-size: 15px; flex-shrink: 0; }
+    .nav-item .count {
+      margin-left: auto; font-size: 11px; color: var(--muted);
+      background: var(--bg); padding: 1px 6px; border-radius: 9px;
+    }
+    .nav-item.active .count { background: var(--accent); color: #fff; }
+
+    .sidebar-footer { padding: 12px 16px; border-top: 1px solid var(--border); flex-shrink: 0; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px; border-radius: 7px; font-size: 13px; font-weight: 500;
+      cursor: pointer; border: none; transition: background 0.12s, transform 0.08s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--bg); }
+    .btn-danger { background: var(--danger-light); color: var(--danger); border: 1px solid #fecaca; }
+    .btn-danger:hover { background: #fee2e2; }
+    .btn-success { background: #ecfdf5; color: var(--success); border: 1px solid #a7f3d0; }
+    .btn-success:hover { background: #d1fae5; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-full { width: 100%; justify-content: center; }
+
+    .page-header {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      margin-bottom: 24px; gap: 12px; flex-wrap: wrap;
+    }
+    .page-title { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+    .page-subtitle { font-size: 13px; color: var(--muted); margin-top: 3px; }
+
+    .toolbar {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .search-wrap { position: relative; flex: 1; min-width: 160px; }
+    .search-wrap input {
+      width: 100%; padding: 8px 12px 8px 34px;
+      border: 1px solid var(--border); border-radius: 7px;
+      font-size: 13px; background: var(--surface); outline: none; transition: border-color 0.12s;
+    }
+    .search-wrap input:focus { border-color: var(--accent); }
+    .search-icon {
+      position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+      color: var(--muted); font-size: 14px; pointer-events: none;
+    }
+    .filter-select {
+      padding: 8px 10px; border: 1px solid var(--border);
+      border-radius: 7px; font-size: 13px; background: var(--surface); outline: none; cursor: pointer;
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px;
+      box-shadow: var(--shadow); transition: box-shadow 0.15s, transform 0.1s;
+    }
+    .card:hover { box-shadow: var(--shadow-lg); transform: translateY(-1px); }
+
+    /* House cards */
+    .house-card { cursor: pointer; }
+    .house-card .house-emoji { font-size: 32px; margin-bottom: 10px; }
+    .house-card .house-name { font-size: 15px; font-weight: 600; }
+    .house-card .house-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .house-card .house-count {
+      display: inline-flex; align-items: center; gap: 4px; margin-top: 10px;
+      font-size: 12px; background: var(--accent-light); color: var(--accent);
+      padding: 3px 9px; border-radius: 99px; font-weight: 500;
+    }
+
+    /* Clothing cards */
+    .clothing-card { padding: 0; overflow: hidden; }
+    .clothing-card .card-img {
+      width: 100%; height: 160px; object-fit: cover; display: block;
+      background: var(--bg);
+    }
+    .clothing-card .card-img-placeholder {
+      width: 100%; height: 100px; display: flex; align-items: center;
+      justify-content: center; font-size: 40px; background: var(--bg);
+    }
+    .clothing-card .card-body { padding: 12px 14px; }
+    .clothing-card .card-top {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    }
+    .clothing-card .clothing-name { font-size: 14px; font-weight: 600; line-height: 1.3; }
+    .clothing-card .clothing-meta { font-size: 11px; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .clothing-card .clothing-emoji { font-size: 24px; flex-shrink: 0; }
+    .clothing-card .location-badge {
+      display: inline-flex; align-items: center; gap: 5px; margin-top: 8px;
+      font-size: 12px; color: var(--muted); background: var(--bg);
+      padding: 4px 9px; border-radius: 6px;
+    }
+    .clothing-card .location-badge .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .clothing-card .note { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+    .clothing-card .card-actions {
+      display: flex; gap: 6px; margin-top: 10px;
+      padding-top: 10px; border-top: 1px solid var(--border);
+    }
+    .color-dot {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11px; color: var(--muted);
+    }
+    .color-dot .swatch {
+      width: 12px; height: 12px; border-radius: 50%;
+      border: 1px solid rgba(0,0,0,0.1); flex-shrink: 0;
+    }
+
+    /* Stats */
+    .stats-bar { display: flex; gap: 14px; margin-bottom: 24px; flex-wrap: wrap; }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 18px; flex: 1; min-width: 100px;
+      box-shadow: var(--shadow);
+    }
+    .stat-card .stat-value { font-size: 26px; font-weight: 700; color: var(--accent); }
+    .stat-card .stat-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* Breadcrumb */
+    .breadcrumb {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 13px; color: var(--muted); margin-bottom: 20px;
+    }
+    .breadcrumb .crumb-link { cursor: pointer; }
+    .breadcrumb .crumb-link:hover { color: var(--accent); }
+
+    /* Empty state */
+    .empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+    .empty .empty-icon { font-size: 48px; margin-bottom: 12px; }
+    .empty h3 { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+    .empty p { font-size: 13px; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.38);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 100; padding: 20px; backdrop-filter: blur(2px);
+    }
+    .modal-overlay.hidden { display: none; }
+    .modal {
+      background: var(--surface); border-radius: 14px; width: 100%; max-width: 500px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.18); overflow: hidden;
+      display: flex; flex-direction: column; max-height: 90vh;
+    }
+    .modal-header {
+      padding: 18px 20px 14px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+    }
+    .modal-header h2 { font-size: 16px; font-weight: 700; }
+    .modal-close {
+      background: none; border: none; cursor: pointer;
+      font-size: 18px; color: var(--muted); line-height: 1; padding: 2px 6px; border-radius: 5px;
+    }
+    .modal-close:hover { background: var(--bg); }
+    .modal-body { padding: 18px 20px; overflow-y: auto; flex: 1; }
+    .modal-footer {
+      padding: 12px 20px; border-top: 1px solid var(--border);
+      display: flex; justify-content: flex-end; gap: 8px; flex-shrink: 0;
+    }
+
+    /* Forms */
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%; padding: 9px 11px; border: 1px solid var(--border);
+      border-radius: 7px; font-size: 13px; font-family: inherit;
+      outline: none; transition: border-color 0.12s; background: var(--surface);
+    }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--accent); }
+    .form-group textarea { resize: vertical; min-height: 60px; }
+    .form-row { display: flex; gap: 10px; }
+    .form-row .form-group { flex: 1; }
+    .form-section-title {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.6px; color: var(--muted); margin: 16px 0 10px;
+      padding-bottom: 6px; border-bottom: 1px solid var(--border);
+    }
+
+    /* Emoji picker */
+    .emoji-picker {
+      display: flex; flex-wrap: wrap; gap: 5px;
+      padding: 8px; background: var(--bg); border-radius: 8px;
+      max-height: 100px; overflow-y: auto;
+    }
+    .emoji-option {
+      font-size: 19px; cursor: pointer; padding: 3px 5px;
+      border-radius: 6px; transition: background 0.1s;
+    }
+    .emoji-option:hover, .emoji-option.selected { background: var(--accent-light); }
+
+    /* Color picker */
+    .color-palette { display: flex; flex-wrap: wrap; gap: 7px; }
+    .color-swatch-btn {
+      width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+      border: 3px solid transparent; transition: border-color 0.1s, transform 0.1s;
+      position: relative; flex-shrink: 0;
+    }
+    .color-swatch-btn:hover { transform: scale(1.15); }
+    .color-swatch-btn.selected { border-color: #1a1a1a; }
+    .color-swatch-btn[data-name="White"] { border-color: #d1d0ca; }
+    .color-swatch-btn[data-name="White"].selected { border-color: #1a1a1a; }
+    .color-swatch-btn[data-name="Multicolor"] {
+      background: conic-gradient(red,yellow,lime,cyan,blue,magenta,red) !important;
+    }
+
+    /* Image upload */
+    .img-upload-area {
+      border: 2px dashed var(--border); border-radius: 8px;
+      padding: 16px; text-align: center; cursor: pointer;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .img-upload-area:hover { border-color: var(--accent); background: var(--accent-light); }
+    .img-upload-area input { display: none; }
+    .img-preview-wrap { position: relative; display: inline-block; }
+    .img-preview {
+      max-width: 100%; max-height: 200px; border-radius: 8px;
+      display: block; margin: 0 auto;
+    }
+    .img-remove {
+      position: absolute; top: -8px; right: -8px;
+      background: var(--danger); color: #fff; border: none;
+      border-radius: 50%; width: 22px; height: 22px;
+      cursor: pointer; font-size: 12px; display: flex;
+      align-items: center; justify-content: center;
+    }
+
+    /* ── Outfit view ── */
+    .outfit-controls {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 18px;
+      margin-bottom: 24px; box-shadow: var(--shadow);
+    }
+    .outfit-controls-row {
+      display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap;
+    }
+    .outfit-controls .form-group { margin-bottom: 0; flex: 1; min-width: 150px; }
+    .outfit-controls label { font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 4px; display: block; }
+
+    .outfits-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .outfit-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+      box-shadow: var(--shadow); transition: box-shadow 0.15s;
+    }
+    .outfit-card:hover { box-shadow: var(--shadow-lg); }
+    .outfit-card-header {
+      padding: 12px 14px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .outfit-label { font-size: 13px; font-weight: 600; }
+    .outfit-stars { font-size: 11px; color: #f59e0b; }
+    .outfit-items { padding: 10px 14px; }
+    .outfit-item-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 6px 0; border-bottom: 1px solid var(--bg);
+    }
+    .outfit-item-row:last-child { border-bottom: none; }
+    .outfit-item-thumb {
+      width: 36px; height: 36px; border-radius: 6px;
+      object-fit: cover; flex-shrink: 0; background: var(--bg);
+    }
+    .outfit-item-emoji {
+      width: 36px; height: 36px; border-radius: 6px;
+      background: var(--bg); display: flex; align-items: center;
+      justify-content: center; font-size: 18px; flex-shrink: 0;
+    }
+    .outfit-item-info { flex: 1; min-width: 0; }
+    .outfit-item-name { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .outfit-item-cat { font-size: 11px; color: var(--muted); }
+    .outfit-item-color { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; border: 1px solid rgba(0,0,0,0.1); }
+    .outfit-card-footer {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .outfit-palette { display: flex; gap: 4px; align-items: center; }
+    .outfit-palette .swatch {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 1px solid rgba(0,0,0,0.1);
+    }
+    .outfit-desc { font-size: 11px; color: var(--muted); font-style: italic; }
+    .outfit-no-items {
+      padding: 20px 14px; text-align: center;
+      font-size: 13px; color: var(--muted);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: #1a1a1a; color: #fff; padding: 10px 18px;
+      border-radius: 99px; font-size: 13px; font-weight: 500;
+      box-shadow: var(--shadow-lg); z-index: 200;
+      transition: transform 0.25s ease; pointer-events: none; white-space: nowrap;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 300; cursor: pointer;
+    }
+    .lightbox.hidden { display: none; }
+    .lightbox img { max-width: 90vw; max-height: 90vh; border-radius: 8px; box-shadow: 0 0 40px rgba(0,0,0,0.5); }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #d1d0ca; border-radius: 99px; }
+
+    @media (max-width: 640px) {
+      .sidebar { display: none; }
+      .main { padding: 16px; }
+      .cards-grid { grid-template-columns: 1fr; }
+      .outfits-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1>👔 Closet Organizer</h1>
+      <p>Track your clothes across homes</p>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">Navigation</div>
+      <div class="nav-item active" data-view="overview" onclick="setView('overview')">
+        <span class="icon">🏠</span> Overview
+      </div>
+      <div class="nav-item" data-view="clothes" onclick="setView('clothes')">
+        <span class="icon">👕</span> All Clothes
+        <span class="count" id="nav-clothes-count">0</span>
+      </div>
+      <div class="nav-item" data-view="houses" onclick="setView('houses')">
+        <span class="icon">🏡</span> Houses
+        <span class="count" id="nav-houses-count">0</span>
+      </div>
+      <div class="nav-item" data-view="outfits" onclick="setView('outfits')">
+        <span class="icon">✨</span> Outfit Ideas
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">By House</div>
+      <div id="sidebar-house-list"></div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="btn btn-primary btn-full btn-sm" onclick="openAddClothingModal()">+ Add Clothing</button>
+    </div>
+  </aside>
+
+  <main class="main" id="main-content"></main>
+</div>
+
+<!-- House Modal -->
+<div class="modal-overlay hidden" id="house-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="house-modal-title">Add House</h2>
+      <button class="modal-close" onclick="closeModal('house-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>House Name *</label>
+        <input type="text" id="house-name-input" placeholder="e.g. Parents' Home, NYC Apartment…" maxlength="60" />
+      </div>
+      <div class="form-group">
+        <label>Address / Location (optional)</label>
+        <input type="text" id="house-address-input" placeholder="e.g. 123 Main St, New York" maxlength="100" />
+      </div>
+      <div class="form-group">
+        <label>Emoji Icon</label>
+        <div class="emoji-picker" id="house-emoji-picker"></div>
+      </div>
+      <div class="form-group">
+        <label>Color</label>
+        <div class="color-palette" id="house-color-picker"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('house-modal')">Cancel</button>
+      <button class="btn btn-primary" id="house-modal-save" onclick="saveHouse()">Add House</button>
+    </div>
+  </div>
+</div>
+
+<!-- Clothing Modal -->
+<div class="modal-overlay hidden" id="clothing-modal">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header">
+      <h2 id="clothing-modal-title">Add Clothing</h2>
+      <button class="modal-close" onclick="closeModal('clothing-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <!-- Photo -->
+      <div class="form-section-title">Photo</div>
+      <div class="form-group">
+        <div class="img-upload-area" id="img-upload-area" onclick="document.getElementById('clothing-img-input').click()">
+          <input type="file" id="clothing-img-input" accept="image/*" onchange="handleImageUpload(event)" />
+          <div id="img-upload-placeholder" style="color:var(--muted);font-size:13px">
+            <div style="font-size:28px;margin-bottom:6px">📷</div>
+            Click to upload a photo (optional)
+          </div>
+          <div id="img-preview-container" style="display:none">
+            <div class="img-preview-wrap">
+              <img id="img-preview" class="img-preview" src="" alt="Preview" />
+              <button class="img-remove" onclick="event.stopPropagation();removeImage()" title="Remove photo">✕</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Basic info -->
+      <div class="form-section-title">Details</div>
+      <div class="form-row">
+        <div class="form-group" style="flex:2">
+          <label>Item Name *</label>
+          <input type="text" id="clothing-name-input" placeholder="e.g. Blue Denim Jacket…" maxlength="80" />
+        </div>
+        <div class="form-group" style="flex:1">
+          <label>Category</label>
+          <select id="clothing-category-input">
+            <option value="">— None —</option>
+            <option>Tops</option>
+            <option>Bottoms</option>
+            <option>Dresses</option>
+            <option>Outerwear</option>
+            <option>Shoes</option>
+            <option>Accessories</option>
+            <option>Underwear</option>
+            <option>Activewear</option>
+            <option>Formalwear</option>
+            <option>Sleepwear</option>
+            <option>Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Brand (optional)</label>
+          <input type="text" id="clothing-brand-input" placeholder="e.g. Nike, Zara, H&M…" maxlength="60" />
+        </div>
+        <div class="form-group">
+          <label>Style / Occasion</label>
+          <select id="clothing-style-input">
+            <option value="">— None —</option>
+            <option>Casual</option>
+            <option>Smart Casual</option>
+            <option>Business</option>
+            <option>Formal</option>
+            <option>Active / Sport</option>
+            <option>Lounge</option>
+            <option>Beach / Summer</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Assigned House *</label>
+        <select id="clothing-house-input">
+          <option value="">Select a house…</option>
+        </select>
+      </div>
+
+      <!-- Color -->
+      <div class="form-section-title">Color</div>
+      <div class="form-group">
+        <div class="color-palette" id="clothing-color-picker"></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:6px" id="selected-color-label">No color selected</div>
+      </div>
+
+      <!-- Emoji -->
+      <div class="form-section-title">Emoji Icon</div>
+      <div class="form-group">
+        <div class="emoji-picker" id="clothing-emoji-picker"></div>
+      </div>
+
+      <!-- Notes -->
+      <div class="form-section-title">Notes</div>
+      <div class="form-group">
+        <textarea id="clothing-notes-input" placeholder="Size, storage spot, special care instructions…"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('clothing-modal')">Cancel</button>
+      <button class="btn btn-primary" id="clothing-modal-save" onclick="saveClothing()">Add Item</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Delete Modal -->
+<div class="modal-overlay hidden" id="confirm-modal">
+  <div class="modal" style="max-width:360px">
+    <div class="modal-header">
+      <h2>Confirm Delete</h2>
+      <button class="modal-close" onclick="closeModal('confirm-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="confirm-text" style="font-size:14px;line-height:1.5;color:var(--muted)"></p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('confirm-modal')">Cancel</button>
+      <button class="btn btn-danger" id="confirm-ok">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Image Lightbox -->
+<div class="lightbox hidden" id="lightbox" onclick="closeLightbox()">
+  <img id="lightbox-img" src="" alt="" />
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let state = { houses: [], clothes: [] };
+let editingHouseId = null;
+let editingClothingId = null;
+let currentView = 'overview';
+let currentHouseFilter = null;
+let pendingImageData = null;
+
+// ── Persistence ───────────────────────────────────────────────────────────
+function save() {
+  try {
+    localStorage.setItem('closet_organizer_v2', JSON.stringify(state));
+  } catch(e) {
+    showToast('Storage full — try removing some photos.');
+  }
+}
+
+function load() {
+  try {
+    const v2 = localStorage.getItem('closet_organizer_v2');
+    if (v2) { state = JSON.parse(v2); return; }
+    // migrate from v1
+    const v1 = localStorage.getItem('closet_organizer_v1');
+    if (v1) state = JSON.parse(v1);
+  } catch {}
+}
+
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+// ── Constants ─────────────────────────────────────────────────────────────
+const HOUSE_EMOJIS = ['🏠','🏡','🏢','🏣','🏨','🏩','🏪','🏫','🏬','🏭','🏯','🏰','🗼','🗽','⛪','🕌','🛖','🏗','🏘'];
+const CLOTHING_EMOJIS = ['👕','👖','👗','👘','🥻','🩱','🩲','🩳','👙','👚','👔','🥼','🦺','🧥','👒','🎩','🧢','👟','👠','👡','👢','👞','🥾','🥿','🩴','🧤','🧣','👜','👝','🎒','🧳'];
+const HOUSE_COLORS = ['#6366f1','#f59e0b','#10b981','#ef4444','#8b5cf6','#ec4899','#14b8a6','#f97316','#0ea5e9','#84cc16'];
+
+const CLOTHING_COLORS = [
+  { name: 'Black',      hex: '#111827' },
+  { name: 'White',      hex: '#f9fafb' },
+  { name: 'Gray',       hex: '#9ca3af' },
+  { name: 'Navy',       hex: '#1e3a5f' },
+  { name: 'Blue',       hex: '#3b82f6' },
+  { name: 'Light Blue', hex: '#93c5fd' },
+  { name: 'Teal',       hex: '#0d9488' },
+  { name: 'Green',      hex: '#22c55e' },
+  { name: 'Olive',      hex: '#6b7c3f' },
+  { name: 'Yellow',     hex: '#facc15' },
+  { name: 'Orange',     hex: '#f97316' },
+  { name: 'Red',        hex: '#ef4444' },
+  { name: 'Burgundy',   hex: '#7f1d1d' },
+  { name: 'Pink',       hex: '#f472b6' },
+  { name: 'Purple',     hex: '#a855f7' },
+  { name: 'Brown',      hex: '#92400e' },
+  { name: 'Beige',      hex: '#d4b896' },
+  { name: 'Khaki',      hex: '#b5a878' },
+  { name: 'Multicolor', hex: null      },
+];
+
+const NEUTRAL_COLORS = new Set(['Black','White','Gray','Navy','Beige','Khaki','Olive','Brown']);
+
+const COLOR_COMPAT = {
+  'Blue':       ['White','Gray','Black','Navy','Beige','Brown'],
+  'Light Blue': ['White','Gray','Navy','Khaki','Beige'],
+  'Navy':       ['White','Gray','Beige','Khaki','Red','Light Blue'],
+  'Red':        ['Black','White','Navy','Gray'],
+  'Burgundy':   ['Black','Gray','Beige','Khaki','Navy'],
+  'Green':      ['White','Black','Beige','Brown','Khaki'],
+  'Olive':      ['White','Black','Brown','Khaki','Beige'],
+  'Teal':       ['White','Black','Gray','Beige'],
+  'Pink':       ['White','Gray','Black','Navy'],
+  'Purple':     ['White','Gray','Black','Beige'],
+  'Yellow':     ['White','Black','Navy','Gray'],
+  'Orange':     ['White','Black','Navy','Brown'],
+  'Brown':      ['Beige','Khaki','White','Olive','Cream'],
+  'Beige':      ['Brown','Navy','Olive','White','Black'],
+  'Khaki':      ['White','Navy','Brown','Olive','Black'],
+};
+
+const EVENT_STYLES = {
+  'Casual Day Out':  ['Casual','Smart Casual'],
+  'Work / Business': ['Business','Smart Casual'],
+  'Formal Event':    ['Formal','Smart Casual'],
+  'Date Night':      ['Smart Casual','Formal','Casual'],
+  'Workout':         ['Active / Sport'],
+  'Beach / Vacation':['Beach / Summer','Casual'],
+  'Party / Night Out':['Formal','Smart Casual','Casual'],
+  'Outdoor / Hiking':['Active / Sport','Casual'],
+};
+
+const EVENT_DESCS = {
+  'Casual Day Out':  ['Easy weekend look','Laid-back combo','Relaxed daily style'],
+  'Work / Business': ['Sharp office look','Professional attire','Business-ready combo'],
+  'Formal Event':    ['Dressed to impress','Elegant evening look','Classic formal'],
+  'Date Night':      ['Night out style','Stylish & smart','Chic evening combo'],
+  'Workout':         ['Gym-ready outfit','Active sport combo','Athletic & functional'],
+  'Beach / Vacation':['Summer vibes','Vacation-ready look','Breezy beach combo'],
+  'Party / Night Out':['Party-ready look','Celebration style','Night out chic'],
+  'Outdoor / Hiking':['Adventure-ready','Trail-friendly outfit','Nature explorer'],
+};
+
+// ── Image handling ─────────────────────────────────────────────────────────
+function compressImage(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const MAX = 600;
+        let w = img.width, h = img.height;
+        if (w > h && w > MAX) { h = Math.round(h * MAX / w); w = MAX; }
+        else if (h > MAX) { w = Math.round(w * MAX / h); h = MAX; }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.72));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleImageUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (file.size > 10 * 1024 * 1024) { showToast('Image too large (max 10 MB).'); return; }
+  const data = await compressImage(file);
+  pendingImageData = data;
+  document.getElementById('img-preview').src = data;
+  document.getElementById('img-upload-placeholder').style.display = 'none';
+  document.getElementById('img-preview-container').style.display = 'block';
+}
+
+function removeImage() {
+  pendingImageData = null;
+  document.getElementById('img-preview').src = '';
+  document.getElementById('clothing-img-input').value = '';
+  document.getElementById('img-preview-container').style.display = 'none';
+  document.getElementById('img-upload-placeholder').style.display = 'block';
+}
+
+function openLightbox(src) {
+  document.getElementById('lightbox-img').src = src;
+  document.getElementById('lightbox').classList.remove('hidden');
+}
+function closeLightbox() {
+  document.getElementById('lightbox').classList.add('hidden');
+}
+
+// ── Render ─────────────────────────────────────────────────────────────────
+function render() {
+  updateSidebar();
+  const main = document.getElementById('main-content');
+  if      (currentView === 'overview')     main.innerHTML = renderOverview();
+  else if (currentView === 'houses')       main.innerHTML = renderHousesList();
+  else if (currentView === 'clothes')      main.innerHTML = renderClothesList();
+  else if (currentView === 'house-detail') main.innerHTML = renderHouseDetail(currentHouseFilter);
+  else if (currentView === 'outfits')      main.innerHTML = renderOutfitsView();
+}
+
+function updateSidebar() {
+  document.querySelectorAll('.nav-item[data-view]').forEach(el => {
+    el.classList.toggle('active',
+      el.dataset.view === currentView ||
+      (currentView === 'house-detail' && el.dataset.view === 'houses'));
+  });
+  document.getElementById('nav-clothes-count').textContent = state.clothes.length;
+  document.getElementById('nav-houses-count').textContent = state.houses.length;
+
+  document.getElementById('sidebar-house-list').innerHTML = state.houses.map(h => {
+    const count = state.clothes.filter(c => c.houseId === h.id).length;
+    const isActive = currentView === 'house-detail' && currentHouseFilter === h.id;
+    return `<div class="nav-item ${isActive ? 'active' : ''}" onclick="viewHouseDetail('${h.id}')">
+      <span class="icon">${h.emoji}</span>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(h.name)}</span>
+      <span class="count">${count}</span>
+    </div>`;
+  }).join('');
+}
+
+// ── Overview ───────────────────────────────────────────────────────────────
+function renderOverview() {
+  const noHouseCount = state.clothes.filter(c => !c.houseId || !state.houses.find(h => h.id === c.houseId)).length;
+  return `
+    <div class="page-header">
+      <div><div class="page-title">Overview</div><div class="page-subtitle">All your clothes, all your homes.</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-secondary" onclick="openAddHouseModal()">+ Add House</button>
+        <button class="btn btn-primary" onclick="openAddClothingModal()">+ Add Clothing</button>
+      </div>
+    </div>
+    <div class="stats-bar">
+      <div class="stat-card"><div class="stat-value">${state.clothes.length}</div><div class="stat-label">Total Items</div></div>
+      <div class="stat-card"><div class="stat-value">${state.houses.length}</div><div class="stat-label">Houses</div></div>
+      ${noHouseCount ? `<div class="stat-card"><div class="stat-value" style="color:var(--danger)">${noHouseCount}</div><div class="stat-label">Unassigned</div></div>` : ''}
+    </div>
+    ${state.houses.length === 0 ? `
+      <div class="empty"><div class="empty-icon">🏠</div><h3>No houses yet</h3>
+      <p>Add a house to start tracking where your clothes are.</p><br/>
+      <button class="btn btn-primary" onclick="openAddHouseModal()">+ Add Your First House</button></div>
+    ` : `
+      <div style="margin-bottom:24px">
+        <div style="font-size:16px;font-weight:700;margin-bottom:12px">Your Houses</div>
+        <div class="cards-grid">
+          ${state.houses.map(h => renderHouseCard(h)).join('')}
+          <div class="card" style="border:2px dashed var(--border);box-shadow:none;display:flex;align-items:center;justify-content:center;cursor:pointer;min-height:120px;color:var(--muted);gap:8px;font-size:13px" onclick="openAddHouseModal()">
+            <span style="font-size:22px">+</span> Add House
+          </div>
+        </div>
+      </div>
+      ${state.clothes.length > 0 ? `
+        <div>
+          <div style="font-size:16px;font-weight:700;margin-bottom:12px">Recent Items</div>
+          <div class="cards-grid">${[...state.clothes].reverse().slice(0,6).map(c => renderClothingCard(c)).join('')}</div>
+          ${state.clothes.length > 6 ? `<div style="text-align:center;margin-top:14px"><button class="btn btn-secondary" onclick="setView('clothes')">View all ${state.clothes.length} items →</button></div>` : ''}
+        </div>
+      ` : `<div class="empty"><div class="empty-icon">👕</div><h3>No clothing items yet</h3><p>Add your first clothing item to start organizing.</p><br/><button class="btn btn-primary" onclick="openAddClothingModal()">+ Add Clothing</button></div>`}
+    `}`;
+}
+
+// ── Houses list ─────────────────────────────────────────────────────────────
+function renderHousesList() {
+  return `
+    <div class="page-header">
+      <div><div class="page-title">Houses</div><div class="page-subtitle">${state.houses.length} house${state.houses.length !== 1 ? 's' : ''}</div></div>
+      <button class="btn btn-primary" onclick="openAddHouseModal()">+ Add House</button>
+    </div>
+    ${state.houses.length === 0 ? `
+      <div class="empty"><div class="empty-icon">🏠</div><h3>No houses yet</h3>
+      <p>Add a house to start organizing your wardrobe by location.</p><br/>
+      <button class="btn btn-primary" onclick="openAddHouseModal()">+ Add Your First House</button></div>
+    ` : `<div class="cards-grid">${state.houses.map(h => renderHouseCard(h, true)).join('')}</div>`}`;
+}
+
+// ── All Clothes ────────────────────────────────────────────────────────────
+function renderClothesList() {
+  const brands = [...new Set(state.clothes.map(c => c.brand).filter(Boolean))].sort();
+  const colors = [...new Set(state.clothes.map(c => c.color).filter(Boolean))].sort();
+  const cats = [...new Set(state.clothes.map(c => c.category).filter(Boolean))].sort();
+  return `
+    <div class="page-header">
+      <div><div class="page-title">All Clothing</div><div class="page-subtitle">${state.clothes.length} item${state.clothes.length !== 1 ? 's' : ''}</div></div>
+      <button class="btn btn-primary" onclick="openAddClothingModal()">+ Add Clothing</button>
+    </div>
+    <div class="toolbar">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="clothes-search" placeholder="Search name, brand, notes…" oninput="filterClothes()" />
+      </div>
+      <select class="filter-select" id="clothes-house-filter" onchange="filterClothes()">
+        <option value="">All Houses</option>
+        ${state.houses.map(h => `<option value="${h.id}">${h.emoji} ${esc(h.name)}</option>`).join('')}
+      </select>
+      <select class="filter-select" id="clothes-cat-filter" onchange="filterClothes()">
+        <option value="">All Categories</option>
+        ${cats.map(c => `<option>${esc(c)}</option>`).join('')}
+      </select>
+      <select class="filter-select" id="clothes-brand-filter" onchange="filterClothes()">
+        <option value="">All Brands</option>
+        ${brands.map(b => `<option>${esc(b)}</option>`).join('')}
+      </select>
+      <select class="filter-select" id="clothes-color-filter" onchange="filterClothes()">
+        <option value="">All Colors</option>
+        ${colors.map(c => `<option>${esc(c)}</option>`).join('')}
+      </select>
+      <select class="filter-select" id="clothes-sort" onchange="filterClothes()">
+        <option value="recent">Newest First</option>
+        <option value="name">Name A→Z</option>
+        <option value="color">Sort by Color</option>
+        <option value="brand">Sort by Brand</option>
+        <option value="category">Sort by Category</option>
+      </select>
+    </div>
+    <div id="clothes-grid" class="cards-grid">${renderClothesFiltered()}</div>`;
+}
+
+function sortClothes(arr) {
+  const sort = document.getElementById('clothes-sort')?.value || 'recent';
+  return [...arr].sort((a, b) => {
+    if (sort === 'name')     return (a.name || '').localeCompare(b.name || '');
+    if (sort === 'color')    return (a.color || 'zzz').localeCompare(b.color || 'zzz');
+    if (sort === 'brand')    return (a.brand || 'zzz').localeCompare(b.brand || 'zzz');
+    if (sort === 'category') return (a.category || 'zzz').localeCompare(b.category || 'zzz');
+    return (b.createdAt || 0) - (a.createdAt || 0);
+  });
+}
+
+function renderClothesFiltered() {
+  const search  = (document.getElementById('clothes-search')?.value || '').toLowerCase();
+  const houseF  = document.getElementById('clothes-house-filter')?.value || '';
+  const catF    = document.getElementById('clothes-cat-filter')?.value || '';
+  const brandF  = document.getElementById('clothes-brand-filter')?.value || '';
+  const colorF  = document.getElementById('clothes-color-filter')?.value || '';
+
+  let filtered = state.clothes.filter(c => {
+    if (houseF && c.houseId !== houseF) return false;
+    if (catF   && c.category !== catF)  return false;
+    if (brandF && c.brand !== brandF)   return false;
+    if (colorF && c.color !== colorF)   return false;
+    if (search) {
+      const hay = `${c.name} ${c.brand || ''} ${c.notes || ''} ${c.category || ''} ${c.color || ''}`.toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  });
+
+  filtered = sortClothes(filtered);
+
+  if (filtered.length === 0) return `<div class="empty" style="grid-column:1/-1"><div class="empty-icon">🔍</div><h3>No items found</h3><p>Try adjusting your search or filters.</p></div>`;
+  return filtered.map(c => renderClothingCard(c)).join('');
+}
+
+function filterClothes() {
+  const grid = document.getElementById('clothes-grid');
+  if (grid) grid.innerHTML = renderClothesFiltered();
+}
+
+// ── House Detail ───────────────────────────────────────────────────────────
+function renderHouseDetail(houseId) {
+  const house = state.houses.find(h => h.id === houseId);
+  if (!house) { setView('houses'); return ''; }
+  const clothes = state.clothes.filter(c => c.houseId === houseId);
+  const brands = [...new Set(clothes.map(c => c.brand).filter(Boolean))].sort();
+  const colors = [...new Set(clothes.map(c => c.color).filter(Boolean))].sort();
+  const cats   = [...new Set(clothes.map(c => c.category).filter(Boolean))].sort();
+  const catCounts = clothes.reduce((a, c) => { a[c.category || 'Other'] = (a[c.category || 'Other'] || 0) + 1; return a; }, {});
+
+  return `
+    <div class="breadcrumb">
+      <span class="crumb-link" onclick="setView('houses')">Houses</span>
+      <span>›</span><span>${house.emoji} ${esc(house.name)}</span>
+    </div>
+    <div class="page-header">
+      <div>
+        <div class="page-title">${house.emoji} ${esc(house.name)}</div>
+        ${house.address ? `<div class="page-subtitle">📍 ${esc(house.address)}</div>` : ''}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-success btn-sm" onclick="setView('outfits');setTimeout(()=>{ const s=document.getElementById('outfit-house-sel'); if(s){s.value='${houseId}';generateOutfits();} },100)">✨ Outfit Ideas</button>
+        <button class="btn btn-secondary btn-sm" onclick="openEditHouseModal('${house.id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="confirmDeleteHouse('${house.id}')">Delete</button>
+        <button class="btn btn-primary btn-sm" onclick="openAddClothingModal('${house.id}')">+ Add Here</button>
+      </div>
+    </div>
+    <div class="stats-bar">
+      <div class="stat-card"><div class="stat-value">${clothes.length}</div><div class="stat-label">Items Here</div></div>
+      ${Object.entries(catCounts).slice(0,3).map(([cat,cnt]) => `<div class="stat-card"><div class="stat-value">${cnt}</div><div class="stat-label">${esc(cat)}</div></div>`).join('')}
+    </div>
+    ${clothes.length === 0 ? `
+      <div class="empty"><div class="empty-icon">👕</div><h3>No clothes here yet</h3>
+      <p>Add items to this house to start tracking.</p><br/>
+      <button class="btn btn-primary" onclick="openAddClothingModal('${house.id}')">+ Add Clothing Here</button></div>
+    ` : `
+      <div class="toolbar">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="detail-search" placeholder="Search items…" oninput="filterDetailClothes('${houseId}')" />
+        </div>
+        <select class="filter-select" id="detail-cat-filter" onchange="filterDetailClothes('${houseId}')">
+          <option value="">All Categories</option>
+          ${cats.map(c => `<option>${esc(c)}</option>`).join('')}
+        </select>
+        <select class="filter-select" id="detail-brand-filter" onchange="filterDetailClothes('${houseId}')">
+          <option value="">All Brands</option>
+          ${brands.map(b => `<option>${esc(b)}</option>`).join('')}
+        </select>
+        <select class="filter-select" id="detail-color-filter" onchange="filterDetailClothes('${houseId}')">
+          <option value="">All Colors</option>
+          ${colors.map(c => `<option>${esc(c)}</option>`).join('')}
+        </select>
+        <select class="filter-select" id="detail-sort" onchange="filterDetailClothes('${houseId}')">
+          <option value="recent">Newest First</option>
+          <option value="name">Name A→Z</option>
+          <option value="color">By Color</option>
+          <option value="brand">By Brand</option>
+          <option value="category">By Category</option>
+        </select>
+      </div>
+      <div id="detail-clothes-grid" class="cards-grid">
+        ${clothes.map(c => renderClothingCard(c)).join('')}
+      </div>
+    `}`;
+}
+
+function filterDetailClothes(houseId) {
+  const search  = (document.getElementById('detail-search')?.value || '').toLowerCase();
+  const catF    = document.getElementById('detail-cat-filter')?.value || '';
+  const brandF  = document.getElementById('detail-brand-filter')?.value || '';
+  const colorF  = document.getElementById('detail-color-filter')?.value || '';
+  const sortV   = document.getElementById('detail-sort')?.value || 'recent';
+
+  let filtered = state.clothes.filter(c => c.houseId === houseId).filter(c => {
+    if (catF   && c.category !== catF)  return false;
+    if (brandF && c.brand !== brandF)   return false;
+    if (colorF && c.color !== colorF)   return false;
+    if (search) {
+      const hay = `${c.name} ${c.brand || ''} ${c.notes || ''} ${c.category || ''} ${c.color || ''}`.toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  }).sort((a, b) => {
+    if (sortV === 'name')     return (a.name || '').localeCompare(b.name || '');
+    if (sortV === 'color')    return (a.color || 'zzz').localeCompare(b.color || 'zzz');
+    if (sortV === 'brand')    return (a.brand || 'zzz').localeCompare(b.brand || 'zzz');
+    if (sortV === 'category') return (a.category || 'zzz').localeCompare(b.category || 'zzz');
+    return (b.createdAt || 0) - (a.createdAt || 0);
+  });
+
+  const grid = document.getElementById('detail-clothes-grid');
+  if (grid) grid.innerHTML = filtered.length === 0
+    ? `<div class="empty" style="grid-column:1/-1"><div class="empty-icon">🔍</div><h3>No items found</h3></div>`
+    : filtered.map(c => renderClothingCard(c)).join('');
+}
+
+// ── Outfits View ───────────────────────────────────────────────────────────
+function renderOutfitsView() {
+  return `
+    <div class="page-header">
+      <div><div class="page-title">✨ Outfit Ideas</div><div class="page-subtitle">Get outfit suggestions based on what you have available.</div></div>
+    </div>
+    <div class="outfit-controls">
+      <div class="outfit-controls-row">
+        <div class="form-group">
+          <label>House (location)</label>
+          <select class="filter-select" id="outfit-house-sel" style="width:100%">
+            <option value="">All Houses</option>
+            ${state.houses.map(h => `<option value="${h.id}">${h.emoji} ${esc(h.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Event / Occasion</label>
+          <select class="filter-select" id="outfit-event-sel" style="width:100%">
+            <option value="">Any Occasion</option>
+            ${Object.keys(EVENT_STYLES).map(e => `<option>${esc(e)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group" style="flex:0">
+          <label>&nbsp;</label>
+          <button class="btn btn-primary" onclick="generateOutfits()" style="white-space:nowrap">🎲 Generate Outfits</button>
+        </div>
+      </div>
+    </div>
+    <div id="outfits-result"></div>`;
+}
+
+function generateOutfits() {
+  const houseId   = document.getElementById('outfit-house-sel')?.value || '';
+  const eventType = document.getElementById('outfit-event-sel')?.value || '';
+  let pool = [...state.clothes];
+  if (houseId) pool = pool.filter(c => c.houseId === houseId);
+
+  if (eventType) {
+    const styles = EVENT_STYLES[eventType] || [];
+    if (styles.length) {
+      const styled = pool.filter(c => !c.style || styles.includes(c.style));
+      if (styled.length >= 2) pool = styled;
+    }
+  }
+
+  const el = document.getElementById('outfits-result');
+  if (!el) return;
+
+  if (pool.length < 2) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">👕</div><h3>Not enough items</h3>
+      <p>Add more clothing${houseId ? ' to this house' : ''} to get outfit suggestions.</p></div>`;
+    return;
+  }
+
+  const outfits = buildOutfits(pool, eventType, 4);
+  if (!outfits.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">🤔</div><h3>Couldn't build outfits</h3>
+      <p>Try different filters or add more varied clothing items.</p></div>`;
+    return;
+  }
+
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+      <div style="font-size:14px;color:var(--muted)">${outfits.length} outfit suggestion${outfits.length!==1?'s':''} ${houseId ? `from ${esc(state.houses.find(h=>h.id===houseId)?.name || '')}` : ''} ${eventType ? `for ${esc(eventType)}` : ''}</div>
+      <button class="btn btn-secondary btn-sm" onclick="generateOutfits()">↻ Regenerate</button>
+    </div>
+    <div class="outfits-grid">${outfits.map((o,i) => renderOutfitCard(o, i+1, eventType)).join('')}</div>`;
+}
+
+function buildOutfits(pool, eventType, count) {
+  const outfits = [];
+  const usedKeys = new Set();
+
+  for (let attempt = 0; attempt < 60 && outfits.length < count; attempt++) {
+    const outfit = buildSingleOutfit(pool);
+    if (!outfit || outfit.length < 1) continue;
+    const key = outfit.map(i => i.id).sort().join(',');
+    if (usedKeys.has(key)) continue;
+    usedKeys.add(key);
+    outfits.push({ items: outfit, score: scoreOutfit(outfit) });
+  }
+
+  return outfits.sort((a, b) => b.score - a.score);
+}
+
+function buildSingleOutfit(pool) {
+  const byCat = {};
+  pool.forEach(c => {
+    const cat = c.category || 'Other';
+    (byCat[cat] = byCat[cat] || []).push(c);
+  });
+
+  const outfit = [];
+  const tops      = [...(byCat['Tops'] || []), ...(byCat['Formalwear'] || [])];
+  const bottoms   = byCat['Bottoms'] || [];
+  const dresses   = byCat['Dresses'] || [];
+  const outerwear = byCat['Outerwear'] || [];
+  const shoes     = byCat['Shoes'] || [];
+  const access    = byCat['Accessories'] || [];
+  const active    = byCat['Activewear'] || [];
+
+  // Core: dress OR top+bottom OR active set
+  if (dresses.length && Math.random() < 0.3) {
+    outfit.push(pick(dresses));
+  } else if (active.length >= 2 && Math.random() < 0.3) {
+    outfit.push(pick(active));
+    outfit.push(pick(active.filter(i => i.id !== outfit[0].id)));
+  } else if (tops.length && bottoms.length) {
+    const top = pick(tops);
+    outfit.push(top);
+    const bottom = pickCompat(bottoms, top);
+    outfit.push(bottom);
+  } else if (tops.length) {
+    outfit.push(pick(tops));
+  } else if (bottoms.length) {
+    outfit.push(pick(bottoms));
+  } else if (dresses.length) {
+    outfit.push(pick(dresses));
+  } else {
+    // Use whatever is available
+    const any = pool.filter(c => !['Shoes','Accessories'].includes(c.category));
+    if (!any.length) return null;
+    outfit.push(pick(any));
+  }
+
+  // Outerwear (45% chance)
+  if (outerwear.length && Math.random() < 0.45) {
+    const ow = pickCompat(outerwear, outfit[0]);
+    if (ow && !outfit.find(i => i.id === ow.id)) outfit.push(ow);
+  }
+
+  // Shoes
+  if (shoes.length) outfit.push(pick(shoes));
+
+  // Accessory (35% chance)
+  if (access.length && Math.random() < 0.35) {
+    const acc = pick(access);
+    if (!outfit.find(i => i.id === acc.id)) outfit.push(acc);
+  }
+
+  return outfit.filter(Boolean);
+}
+
+function pick(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function pickCompat(arr, reference) {
+  if (!reference || !reference.color) return pick(arr);
+  const refColor = reference.color;
+  const compat = arr.filter(i => {
+    if (!i.color) return true;
+    if (NEUTRAL_COLORS.has(i.color) || NEUTRAL_COLORS.has(refColor)) return true;
+    const compatList = COLOR_COMPAT[refColor] || [];
+    return compatList.includes(i.color) || i.color === refColor;
+  });
+  return pick(compat.length ? compat : arr);
+}
+
+function scoreOutfit(items) {
+  let score = items.length * 10;
+  const haTop    = items.some(i => ['Tops','Formalwear','Dresses','Activewear'].includes(i.category));
+  const hasBot   = items.some(i => ['Bottoms','Dresses','Activewear'].includes(i.category));
+  const hasShoes = items.some(i => i.category === 'Shoes');
+  if (haTop)    score += 15;
+  if (hasBot)   score += 15;
+  if (hasShoes) score += 10;
+
+  // Color harmony bonus
+  const colors = [...new Set(items.map(i => i.color).filter(Boolean))];
+  if (colors.length >= 2) {
+    let harmony = 0;
+    for (let i = 0; i < colors.length; i++) {
+      for (let j = i+1; j < colors.length; j++) {
+        const a = colors[i], b = colors[j];
+        if (NEUTRAL_COLORS.has(a) || NEUTRAL_COLORS.has(b)) harmony += 3;
+        else if ((COLOR_COMPAT[a]||[]).includes(b)) harmony += 2;
+        else harmony -= 1;
+      }
+    }
+    score += harmony * 3;
+  }
+  return score;
+}
+
+function renderOutfitCard(outfit, num, eventType) {
+  const descs = eventType && EVENT_DESCS[eventType] ? EVENT_DESCS[eventType] : ['Great combination','Stylish look','Well-coordinated'];
+  const desc = descs[Math.floor(Math.random() * descs.length)];
+  const colors = [...new Set(outfit.items.map(i => i.color).filter(Boolean))];
+  const stars = outfit.score >= 90 ? '★★★★★' : outfit.score >= 65 ? '★★★★' : outfit.score >= 40 ? '★★★' : '★★';
+
+  const itemsHtml = outfit.items.map(item => {
+    const colorInfo = CLOTHING_COLORS.find(c => c.name === item.color);
+    const colorHex = colorInfo?.hex;
+    return `<div class="outfit-item-row">
+      ${item.image
+        ? `<img class="outfit-item-thumb" src="${item.image}" onclick="openLightbox('${item.image}')" style="cursor:pointer" />`
+        : `<div class="outfit-item-emoji">${item.emoji || '👕'}</div>`
+      }
+      <div class="outfit-item-info">
+        <div class="outfit-item-name">${esc(item.name)}</div>
+        <div class="outfit-item-cat">${esc(item.category || '')}${item.brand ? ` · ${esc(item.brand)}` : ''}</div>
+      </div>
+      ${colorHex ? `<div class="outfit-item-color" style="background:${colorHex}" title="${esc(item.color)}"></div>` : ''}
+    </div>`;
+  }).join('');
+
+  const paletteHtml = colors.slice(0,5).map(name => {
+    const c = CLOTHING_COLORS.find(x => x.name === name);
+    if (!c) return '';
+    if (c.name === 'Multicolor') return `<div class="swatch" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)" title="Multicolor"></div>`;
+    return `<div class="swatch" style="background:${c.hex};${c.name==='White'?'border:1px solid #d1d0ca':''}" title="${esc(c.name)}"></div>`;
+  }).join('');
+
+  return `<div class="outfit-card">
+    <div class="outfit-card-header">
+      <div class="outfit-label">Outfit ${num}</div>
+      <div class="outfit-stars">${stars}</div>
+    </div>
+    <div class="outfit-items">${itemsHtml}</div>
+    <div class="outfit-card-footer">
+      <div class="outfit-palette">${paletteHtml}</div>
+      <div class="outfit-desc">${esc(desc)}</div>
+    </div>
+  </div>`;
+}
+
+// ── Card renderers ─────────────────────────────────────────────────────────
+function renderHouseCard(h, showActions = false) {
+  const count = state.clothes.filter(c => c.houseId === h.id).length;
+  return `<div class="card house-card" onclick="viewHouseDetail('${h.id}')" style="border-top:3px solid ${h.color}">
+    <div class="house-emoji">${h.emoji}</div>
+    <div class="house-name">${esc(h.name)}</div>
+    ${h.address ? `<div class="house-meta">📍 ${esc(h.address)}</div>` : ''}
+    <div class="house-count">👕 ${count} item${count!==1?'s':''}</div>
+    ${showActions ? `
+      <div style="display:flex;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
+        <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();openEditHouseModal('${h.id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();confirmDeleteHouse('${h.id}')">Delete</button>
+      </div>` : ''}
+  </div>`;
+}
+
+function renderClothingCard(c) {
+  const house = state.houses.find(h => h.id === c.houseId);
+  const colorInfo = CLOTHING_COLORS.find(x => x.name === c.color);
+  const metaParts = [c.category, c.brand].filter(Boolean);
+  return `<div class="card clothing-card">
+    ${c.image
+      ? `<img class="card-img" src="${c.image}" onclick="openLightbox('${c.image}')" style="cursor:zoom-in" />`
+      : `<div class="card-img-placeholder">${c.emoji || '👕'}</div>`
+    }
+    <div class="card-body">
+      <div class="card-top">
+        <div style="flex:1;min-width:0">
+          <div class="clothing-name">${esc(c.name)}</div>
+          ${metaParts.length ? `<div class="clothing-meta">${metaParts.map(m=>`<span>${esc(m)}</span>`).join('<span style="opacity:.4">·</span>')}</div>` : ''}
+        </div>
+        ${!c.image ? '' : `<div style="font-size:22px;flex-shrink:0">${c.emoji || '👕'}</div>`}
+      </div>
+      ${c.color ? `<div class="color-dot" style="margin-top:6px">
+        ${colorInfo && colorInfo.hex
+          ? `<span class="swatch" style="background:${colorInfo.hex};width:12px;height:12px;border-radius:50%;display:inline-block;border:1px solid rgba(0,0,0,0.1)"></span>`
+          : colorInfo?.name === 'Multicolor' ? `<span style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);width:12px;height:12px;border-radius:50%;display:inline-block"></span>` : ''
+        }
+        ${esc(c.color)}
+        ${c.style ? `<span style="margin-left:6px;opacity:.7">· ${esc(c.style)}</span>` : ''}
+      </div>` : (c.style ? `<div class="color-dot" style="margin-top:6px;color:var(--muted)">${esc(c.style)}</div>` : '')}
+      ${c.notes ? `<div class="note">${esc(c.notes)}</div>` : ''}
+      <div class="location-badge">
+        ${house
+          ? `<span class="dot" style="background:${house.color}"></span>${house.emoji} ${esc(house.name)}`
+          : `<span style="color:var(--danger)">⚠ No house assigned</span>`}
+      </div>
+      <div class="card-actions">
+        <button class="btn btn-secondary btn-sm" onclick="openEditClothingModal('${c.id}')">Edit</button>
+        <button class="btn btn-secondary btn-sm" onclick="openMoveClothingModal('${c.id}')">Move</button>
+        <button class="btn btn-danger btn-sm" style="margin-left:auto" onclick="confirmDeleteClothing('${c.id}')">Delete</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ── Views ──────────────────────────────────────────────────────────────────
+function setView(view) {
+  currentView = view;
+  currentHouseFilter = null;
+  render();
+}
+
+function viewHouseDetail(houseId) {
+  currentView = 'house-detail';
+  currentHouseFilter = houseId;
+  render();
+}
+
+// ── Modals ─────────────────────────────────────────────────────────────────
+function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.classList.add('hidden'); });
+});
+
+// ── House Modal ────────────────────────────────────────────────────────────
+let selectedHouseEmoji = '🏠';
+let selectedHouseColor = HOUSE_COLORS[0];
+
+function buildHouseEmojiPicker() {
+  document.getElementById('house-emoji-picker').innerHTML = HOUSE_EMOJIS.map(e =>
+    `<span class="emoji-option ${e === selectedHouseEmoji ? 'selected' : ''}" onclick="selectHouseEmoji('${e}')">${e}</span>`
+  ).join('');
+}
+
+function selectHouseEmoji(e) { selectedHouseEmoji = e; buildHouseEmojiPicker(); }
+
+function buildHouseColorPicker() {
+  document.getElementById('house-color-picker').innerHTML = HOUSE_COLORS.map(c =>
+    `<div onclick="selectHouseColor('${c}')" style="width:26px;height:26px;border-radius:50%;background:${c};cursor:pointer;border:3px solid ${c===selectedHouseColor?'#1a1a1a':'transparent'};transition:border-color 0.1s"></div>`
+  ).join('');
+}
+
+function selectHouseColor(c) { selectedHouseColor = c; buildHouseColorPicker(); }
+
+function openAddHouseModal() {
+  editingHouseId = null;
+  selectedHouseEmoji = '🏠';
+  selectedHouseColor = HOUSE_COLORS[state.houses.length % HOUSE_COLORS.length];
+  document.getElementById('house-modal-title').textContent = 'Add House';
+  document.getElementById('house-modal-save').textContent = 'Add House';
+  document.getElementById('house-name-input').value = '';
+  document.getElementById('house-address-input').value = '';
+  buildHouseEmojiPicker(); buildHouseColorPicker();
+  openModal('house-modal');
+  setTimeout(() => document.getElementById('house-name-input').focus(), 50);
+}
+
+function openEditHouseModal(id) {
+  const house = state.houses.find(h => h.id === id);
+  if (!house) return;
+  editingHouseId = id;
+  selectedHouseEmoji = house.emoji;
+  selectedHouseColor = house.color;
+  document.getElementById('house-modal-title').textContent = 'Edit House';
+  document.getElementById('house-modal-save').textContent = 'Save Changes';
+  document.getElementById('house-name-input').value = house.name;
+  document.getElementById('house-address-input').value = house.address || '';
+  buildHouseEmojiPicker(); buildHouseColorPicker();
+  openModal('house-modal');
+}
+
+function saveHouse() {
+  const name = document.getElementById('house-name-input').value.trim();
+  if (!name) { showToast('Please enter a house name.'); return; }
+  const data = { name, address: document.getElementById('house-address-input').value.trim(), emoji: selectedHouseEmoji, color: selectedHouseColor };
+  if (editingHouseId) {
+    Object.assign(state.houses.find(h => h.id === editingHouseId), data);
+    showToast('House updated!');
+  } else {
+    state.houses.push({ id: uid(), ...data, createdAt: Date.now() });
+    showToast('House added!');
+  }
+  save(); closeModal('house-modal'); render();
+}
+
+// ── Clothing Modal ─────────────────────────────────────────────────────────
+let selectedClothingEmoji = '👕';
+let selectedClothingColor = null;
+
+function buildClothingEmojiPicker() {
+  document.getElementById('clothing-emoji-picker').innerHTML = CLOTHING_EMOJIS.map(e =>
+    `<span class="emoji-option ${e === selectedClothingEmoji ? 'selected' : ''}" onclick="selectClothingEmoji('${e}')">${e}</span>`
+  ).join('');
+}
+
+function selectClothingEmoji(e) { selectedClothingEmoji = e; buildClothingEmojiPicker(); }
+
+function buildClothingColorPicker() {
+  document.getElementById('clothing-color-picker').innerHTML = CLOTHING_COLORS.map(c => {
+    const isSelected = c.name === selectedClothingColor;
+    const bg = c.name === 'Multicolor'
+      ? 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)'
+      : `${c.hex}`;
+    return `<div class="color-swatch-btn ${isSelected ? 'selected' : ''}" data-name="${esc(c.name)}"
+      title="${esc(c.name)}"
+      style="background:${bg}${c.name==='White'?';border-color:#d1d0ca':''}"
+      onclick="selectClothingColor('${esc(c.name)}')"></div>`;
+  }).join('');
+  document.getElementById('selected-color-label').textContent = selectedClothingColor ? `Selected: ${selectedClothingColor}` : 'No color selected — click to pick';
+}
+
+function selectClothingColor(name) {
+  selectedClothingColor = selectedClothingColor === name ? null : name;
+  buildClothingColorPicker();
+}
+
+function populateHouseSelect(selectId, selectedId) {
+  document.getElementById(selectId).innerHTML = '<option value="">Select a house…</option>' +
+    state.houses.map(h => `<option value="${h.id}" ${h.id===selectedId?'selected':''}>${h.emoji} ${esc(h.name)}</option>`).join('');
+}
+
+function openAddClothingModal(preselectedHouseId = null) {
+  if (state.houses.length === 0) { showToast('Add a house first!'); openAddHouseModal(); return; }
+  editingClothingId = null;
+  selectedClothingEmoji = '👕';
+  selectedClothingColor = null;
+  pendingImageData = null;
+  document.getElementById('clothing-modal-title').textContent = 'Add Clothing';
+  document.getElementById('clothing-modal-save').textContent = 'Add Item';
+  document.getElementById('clothing-name-input').value = '';
+  document.getElementById('clothing-category-input').value = '';
+  document.getElementById('clothing-brand-input').value = '';
+  document.getElementById('clothing-style-input').value = '';
+  document.getElementById('clothing-notes-input').value = '';
+  document.getElementById('clothing-img-input').value = '';
+  document.getElementById('img-preview-container').style.display = 'none';
+  document.getElementById('img-upload-placeholder').style.display = 'block';
+  populateHouseSelect('clothing-house-input', preselectedHouseId || (currentView==='house-detail' ? currentHouseFilter : null));
+  buildClothingEmojiPicker(); buildClothingColorPicker();
+  openModal('clothing-modal');
+  setTimeout(() => document.getElementById('clothing-name-input').focus(), 50);
+}
+
+function openEditClothingModal(id) {
+  const item = state.clothes.find(c => c.id === id);
+  if (!item) return;
+  editingClothingId = id;
+  selectedClothingEmoji = item.emoji || '👕';
+  selectedClothingColor = item.color || null;
+  pendingImageData = item.image || null;
+  document.getElementById('clothing-modal-title').textContent = 'Edit Item';
+  document.getElementById('clothing-modal-save').textContent = 'Save Changes';
+  document.getElementById('clothing-name-input').value = item.name;
+  document.getElementById('clothing-category-input').value = item.category || '';
+  document.getElementById('clothing-brand-input').value = item.brand || '';
+  document.getElementById('clothing-style-input').value = item.style || '';
+  document.getElementById('clothing-notes-input').value = item.notes || '';
+  populateHouseSelect('clothing-house-input', item.houseId);
+  if (item.image) {
+    document.getElementById('img-preview').src = item.image;
+    document.getElementById('img-preview-container').style.display = 'block';
+    document.getElementById('img-upload-placeholder').style.display = 'none';
+  } else {
+    document.getElementById('img-preview-container').style.display = 'none';
+    document.getElementById('img-upload-placeholder').style.display = 'block';
+  }
+  buildClothingEmojiPicker(); buildClothingColorPicker();
+  openModal('clothing-modal');
+}
+
+function openMoveClothingModal(id) {
+  openEditClothingModal(id);
+  setTimeout(() => document.getElementById('clothing-house-input').focus(), 100);
+}
+
+function saveClothing() {
+  const name    = document.getElementById('clothing-name-input').value.trim();
+  const houseId = document.getElementById('clothing-house-input').value;
+  if (!name)    { showToast('Please enter a name.'); return; }
+  if (!houseId) { showToast('Please select a house.'); return; }
+
+  const item = {
+    name,
+    houseId,
+    category: document.getElementById('clothing-category-input').value,
+    brand:    document.getElementById('clothing-brand-input').value.trim(),
+    style:    document.getElementById('clothing-style-input').value,
+    notes:    document.getElementById('clothing-notes-input').value.trim(),
+    emoji:    selectedClothingEmoji,
+    color:    selectedClothingColor,
+    image:    pendingImageData,
+  };
+
+  if (editingClothingId) {
+    const idx = state.clothes.findIndex(c => c.id === editingClothingId);
+    state.clothes[idx] = { ...state.clothes[idx], ...item };
+    showToast('Item updated!');
+  } else {
+    state.clothes.push({ id: uid(), ...item, createdAt: Date.now() });
+    showToast('Item added!');
+  }
+  save(); closeModal('clothing-modal'); render();
+}
+
+// ── Delete ─────────────────────────────────────────────────────────────────
+function confirmDeleteHouse(id) {
+  const house = state.houses.find(h => h.id === id);
+  if (!house) return;
+  const count = state.clothes.filter(c => c.houseId === id).length;
+  document.getElementById('confirm-text').innerHTML =
+    `Are you sure you want to delete <strong>${esc(house.name)}</strong>?` +
+    (count > 0 ? `<br/><br/>⚠️ This will also unassign <strong>${count} item${count>1?'s':''}</strong>.` : '');
+  document.getElementById('confirm-ok').onclick = () => {
+    state.houses = state.houses.filter(h => h.id !== id);
+    state.clothes.forEach(c => { if (c.houseId === id) c.houseId = null; });
+    save(); closeModal('confirm-modal');
+    if (currentView === 'house-detail' && currentHouseFilter === id) setView('houses');
+    else render();
+    showToast('House deleted.');
+  };
+  openModal('confirm-modal');
+}
+
+function confirmDeleteClothing(id) {
+  const item = state.clothes.find(c => c.id === id);
+  if (!item) return;
+  document.getElementById('confirm-text').innerHTML = `Are you sure you want to delete <strong>${esc(item.name)}</strong>?`;
+  document.getElementById('confirm-ok').onclick = () => {
+    state.clothes = state.clothes.filter(c => c.id !== id);
+    save(); closeModal('confirm-modal'); render();
+    showToast('Item deleted.');
+  };
+  openModal('confirm-modal');
+}
+
+// ── Toast ──────────────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+// ── Utils ──────────────────────────────────────────────────────────────────
+function esc(str) {
+  return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    ['clothing-modal','house-modal','confirm-modal'].forEach(closeModal);
+    closeLightbox();
+  }
+});
+
+// ── Init ───────────────────────────────────────────────────────────────────
+load();
+render();
+</script>
+</body>
+</html>
